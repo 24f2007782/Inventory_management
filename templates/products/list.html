@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Remedies & Stock - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div>
+        <p class="eyebrow">Indian Homoeopathy Catalog &amp; Sizes</p>
+        <h1>Remedies &amp; Stock</h1>
+    </div>
+    <div class="header-actions">
+        <a class="button secondary" href="{{ url_for('reports.export_csv', report_type='inventory') }}">Export CSV</a>
+        {% if current_user.can_manage_inventory %}
+        <a class="button primary" href="{{ url_for('products.add') }}">+ Add Remedy</a>
+        {% endif %}
+    </div>
+</header>
+
+<section class="toolbar">
+    <form class="toolbar-form" method="get">
+        <div class="field field-wide">
+            <label for="q">Search (Remedy, Composition, Potency, Size, Batch)</label>
+            <input id="q" name="q" value="{{ search }}" placeholder="e.g. Arnica, BC-1, Alfalfa Q, 200C, 30 ml...">
+        </div>
+        <div class="field">
+            <label for="category">Category</label>
+            <select id="category" name="category">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="potency">Potency</label>
+            <select id="potency" name="potency">
+                <option value="">All Potencies</option>
+                {% for pot in potencies %}
+                <option value="{{ pot }}" {% if selected_potency == pot %}selected{% endif %}>{{ pot }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="pack_size">Pack Size</label>
+            <select id="pack_size" name="pack_size">
+                <option value="">All Sizes</option>
+                {% for sz in pack_sizes %}
+                <option value="{{ sz }}" {% if selected_pack_size == sz %}selected{% endif %}>{{ sz }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="status">Stock / Status</label>
+            <select id="status" name="status">
+                <option value="all" {% if selected_status == 'all' %}selected{% endif %}>All Items</option>
+                <option value="low" {% if selected_status == 'low' %}selected{% endif %}>Low Stock</option>
+                <option value="out" {% if selected_status == 'out' %}selected{% endif %}>Out of Stock</option>
+                <option value="expiring" {% if selected_status == 'expiring' %}selected{% endif %}>Expiring (&le; 60d)</option>
+                <option value="expired" {% if selected_status == 'expired' %}selected{% endif %}>Expired</option>
+                <option value="on_sale" {% if selected_status == 'on_sale' %}selected{% endif %}>On Sale / Clearance</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="sort">Sort By</label>
+            <select id="sort" name="sort">
+                <option value="name" {% if selected_sort == 'name' %}selected{% endif %}>Remedy Name (A-Z)</option>
+                <option value="fefo" {% if selected_sort == 'fefo' %}selected{% endif %}>FEFO (Earliest Expiry)</option>
+                <option value="stock_asc" {% if selected_sort == 'stock_asc' %}selected{% endif %}>Stock (Low to High)</option>
+                <option value="stock_desc" {% if selected_sort == 'stock_desc' %}selected{% endif %}>Stock (High to Low)</option>
+            </select>
+        </div>
+        <button class="button primary" type="submit">Filter</button>
+        <a class="button secondary" href="{{ url_for('products.list_products') }}">Reset</a>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Remedy &amp; Brand</th>
+                    <th>Potency &amp; Size</th>
+                    <th>Composition &amp; Category</th>
+                    <th>Batch / Rack</th>
+                    <th>Expiry</th>
+                    <th>Stock</th>
+                    <th>MRP / Cost</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in products %}
+                <tr>
+                    <td>
+                        <strong>{{ product.name }}</strong>
+                        <small>{{ product.dosage_form }} &middot; {{ product.manufacturer }}{% if product.sku %} &middot; {{ product.sku }}{% endif %}</small>
+                    </td>
+                    <td>
+                        <span class="status info">{{ product.potency }}</span>
+                        <span class="status">{{ product.pack_size }}</span>
+                        {% if product.is_on_sale %}
+                        <span class="status sale">Sale{% if product.discount_percent %} -{{ product.discount_percent|int }}%{% endif %}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ product.generic_name }}
+                        <small>{{ product.category }}</small>
+                    </td>
+                    <td>
+                        <strong>{{ product.batch_number }}</strong>
+                        <small>Rack: {{ product.rack_location or 'Unassigned' }}</small>
+                    </td>
+                    <td>
+                        {% if product.is_expired %}
+                            <span class="status danger">Expired ({{ product.expiry_date.strftime('%d %b %Y') }})</span>
+                        {% elif product.is_expiring_soon %}
+                            <span class="status warning">{{ product.expiry_date.strftime('%d %b %Y') }} ({{ product.days_to_expiry }}d)</span>
+                        {% else %}
+                            {{ product.expiry_date.strftime('%d %b %Y') }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if product.quantity <= 0 %}
+                            <span class="status danger">Out (0)</span>
+                        {% elif product.is_low_stock %}
+                            <span class="status warning">{{ product.quantity }} / {{ product.reorder_level }}</span>
+                        {% else %}
+                            <span class="status success">{{ product.quantity }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>₹{{ "%.2f"|format(product.effective_sale_price) }}</strong>
+                        <small>Cost: ₹{{ "%.2f"|format(product.purchase_price) }}</small>
+                    </td>
+                    <td class="actions">
+                        {% if current_user.can_manage_inventory %}
+                        <a href="{{ url_for('products.edit', product_id=product.id) }}">Edit</a>
+                        {% if product.is_expired and product.quantity > 0 %}
+                        <form method="post" action="{{ url_for('products.adjust_stock', product_id=product.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action_type" value="writeoff_expired">
+                            <button class="link-danger" type="submit">Write Off</button>
+                        </form>
+                        {% endif %}
+                        {% endif %}
+                        {% if customers %}
+                            <details>
+                                <summary>WhatsApp</summary>
+                                <div class="reminder-menu">
+                                    {% for customer in customers %}
+                                        <a href="{{ url_for('products.whatsapp', customer_id=customer.id, product_id=product.id) }}" target="_blank" rel="noopener">{{ customer.clinic_name or customer.name }}</a>
+                                    {% endfor %}
+                                </div>
+                            </details>
+                        {% endif %}
+                        {% if current_user.can_manage_inventory %}
+                        <form method="post" action="{{ url_for('products.delete', product_id=product.id) }}" onsubmit="return confirm('Delete this remedy batch?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="link-danger" type="submit">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty">No remedies match your filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="pagination">
+        <span>Page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} items)</span>
+        <div class="header-actions">
+            {% if pagination.has_prev %}
+            <a class="button secondary small-btn" href="{{ url_for('products.list_products', page=pagination.prev_num, q=search, category=selected_category, potency=selected_potency, pack_size=selected_pack_size, status=selected_status, sort=selected_sort) }}">Previous</a>
+            {% endif %}
+            {% if pagination.has_next %}
+            <a class="button secondary small-btn" href="{{ url_for('products.list_products', page=pagination.next_num, q=search, category=selected_category, potency=selected_potency, pack_size=selected_pack_size, status=selected_status, sort=selected_sort) }}">Next</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

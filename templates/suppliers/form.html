@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{% if supplier %}Edit{% else %}Add{% endif %} Supplier - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Distributor Profile</p><h1>{% if supplier %}Edit Supplier{% else %}Add Supplier{% endif %}</h1></div>
+</header>
+<section class="panel form-panel">
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+            <label for="name">Supplier / Distributor Name *</label>
+            <input id="name" name="name" value="{{ supplier.name if supplier else '' }}" required>
+        </div>
+        <div>
+            <label for="contact_person">Contact Person</label>
+            <input id="contact_person" name="contact_person" value="{{ supplier.contact_person if supplier else '' }}">
+        </div>
+        <div>
+            <label for="phone">Phone Number *</label>
+            <input id="phone" name="phone" placeholder="+91 98..." value="{{ supplier.phone if supplier else '' }}" required>
+        </div>
+        <div>
+            <label for="email">Email Address</label>
+            <input id="email" name="email" type="email" value="{{ supplier.email if supplier else '' }}">
+        </div>
+        <div>
+            <label for="license_no">Drug License No. / GSTIN</label>
+            <input id="license_no" name="license_no" value="{{ supplier.license_no if supplier else '' }}">
+        </div>
+        <div>
+            <label for="payment_terms">Payment Terms</label>
+            <select id="payment_terms" name="payment_terms">
+                {% for term in payment_terms %}
+                <option value="{{ term }}" {% if supplier and supplier.payment_terms == term %}selected{% endif %}>{{ term }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="span-two">
+            <label for="address">Address</label>
+            <input id="address" name="address" value="{{ supplier.address if supplier else '' }}">
+        </div>
+        <div class="form-actions span-two">
+            <button class="button primary" type="submit">Save Supplier</button>
+            <a class="button secondary" href="{{ url_for('suppliers.list_suppliers') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{% if product %}Edit{% else %}Add{% endif %} Homoeopathic Remedy - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div>
+        <p class="eyebrow">Homoeopathic Remedy &amp; Pack Details</p>
+        <h1>{% if product %}Edit Remedy{% else %}Add Remedy{% endif %}</h1>
+    </div>
+</header>
+<section class="panel form-panel">
+    <form method="post" class="form-grid">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+            <label for="name">Remedy / Product Name *</label>
+            <input id="name" name="name" placeholder="e.g. Arnica Montana, BC-1, Alfalfa Q" value="{{ product.name if product else '' }}" required>
+        </div>
+        <div>
+            <label for="generic_name">Composition / Latin Name *</label>
+            <input id="generic_name" name="generic_name" placeholder="e.g. Arnica montana" value="{{ product.generic_name if product else '' }}" required>
+        </div>
+        <div>
+            <label for="sku">Item Code</label>
+            <input id="sku" name="sku" placeholder="e.g. HOM-DIL-090" value="{{ product.sku if product and product.sku else '' }}">
+        </div>
+        <div>
+            <label for="hsn_code">HSN Code</label>
+            <input id="hsn_code" name="hsn_code" value="{{ product.hsn_code if product else '30049014' }}">
+        </div>
+        <div>
+            <label for="category">Category *</label>
+            <select id="category" name="category" required>
+                {% for cat in categories %}
+                <option value="{{ cat }}" {% if product and product.category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="dosage_form">Homoeopathic Form *</label>
+            <select id="dosage_form" name="dosage_form">
+                {% for form_name in dosage_forms %}
+                <option value="{{ form_name }}" {% if product and product.dosage_form == form_name %}selected{% endif %}>{{ form_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="potency">Potency / Scale *</label>
+            <select id="potency" name="potency">
+                {% for pot in potencies %}
+                <option value="{{ pot }}" {% if product and product.potency == pot %}selected{% elif not product and pot == '30C' %}selected{% endif %}>{{ pot }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="pack_size">Indian Standard Pack Size *</label>
+            <select id="pack_size" name="pack_size">
+                {% for sz in pack_sizes %}
+                <option value="{{ sz }}" {% if product and product.pack_size == sz %}selected{% elif not product and sz == '30 ml' %}selected{% endif %}>{{ sz }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="manufacturer">Brand / Lab *</label>
+            <input id="manufacturer" name="manufacturer" placeholder="e.g. SBL, Dr. Willmar Schwabe India, Bakson's" value="{{ product.manufacturer if product else '' }}" required>
+        </div>
+        <div>
+            <label for="supplier_id">Primary Distributor / Supplier</label>
+            <select id="supplier_id" name="supplier_id">
+                <option value="">-- Optional --</option>
+                {% for sup in suppliers %}
+                <option value="{{ sup.id }}" {% if product and product.supplier_id == sup.id %}selected{% endif %}>{{ sup.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="batch_number">Batch Number *</label>
+            <input id="batch_number" name="batch_number" value="{{ product.batch_number if product else '' }}" required>
+        </div>
+        <div>
+            <label for="expiry_date">Expiry Date *</label>
+            <input id="expiry_date" name="expiry_date" type="date" value="{{ product.expiry_date.strftime('%Y-%m-%d') if product else '' }}" required>
+        </div>
+        <div>
+            <label for="rack_location">Rack / Shelf Location</label>
+            <input id="rack_location" name="rack_location" placeholder="e.g. D30-1, MT-2, BC-1" value="{{ product.rack_location if product else '' }}">
+        </div>
+        <div>
+            <label for="quantity">Available Bottles / Packs *</label>
+            <input id="quantity" name="quantity" type="number" min="0" value="{{ product.quantity if product else 0 }}" required>
+        </div>
+        <div>
+            <label for="reorder_level">Reorder Level *</label>
+            <input id="reorder_level" name="reorder_level" type="number" min="0" value="{{ product.reorder_level if product else 5 }}" required>
+        </div>
+        <div>
+            <label for="purchase_price">Purchase Price (₹) *</label>
+            <input id="purchase_price" name="purchase_price" type="number" min="0" step="0.01" value="{{ product.purchase_price if product else '' }}" required>
+        </div>
+        <div>
+            <label for="sale_price">MRP / Sale Price (₹) *</label>
+            <input id="sale_price" name="sale_price" type="number" min="0" step="0.01" value="{{ product.sale_price if product else '' }}" required>
+        </div>
+        <div>
+            <label for="discount_percent">Clearance Discount (%)</label>
+            <input id="discount_percent" name="discount_percent" type="number" min="0" max="90" step="0.5" value="{{ product.discount_percent if product else 0 }}">
+        </div>
+        <div class="span-two" style="display:flex;gap:24px;flex-wrap:wrap;padding-top:4px;">
+            <label class="checkbox"><input type="checkbox" name="requires_prescription" {% if product and product.requires_prescription %}checked{% endif %}> Practitioner Supervision Only (Optional)</label>
+            <label class="checkbox"><input type="checkbox" name="is_on_sale" {% if product and product.is_on_sale %}checked{% endif %}> Mark as On Sale / Clearance</label>
+        </div>
+        <div class="form-actions span-two">
+            <button class="button primary" type="submit">Save Remedy</button>
+            <a class="button secondary" href="{{ url_for('products.list_products') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

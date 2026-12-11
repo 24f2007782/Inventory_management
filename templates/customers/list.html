@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Customers & Clinics - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Wholesale &amp; Retail Accounts</p><h1>Customers &amp; Clinics</h1></div>
+    <a class="button primary" href="{{ url_for('customers.add') }}">+ Add Customer</a>
+</header>
+
+<section class="toolbar">
+    <form class="toolbar-form" method="get">
+        <div class="field field-wide">
+            <label for="q">Search (Name, Clinic, Phone, License)</label>
+            <input id="q" name="q" value="{{ search }}" placeholder="Search customer or clinic...">
+        </div>
+        <div class="field">
+            <label for="type">Account Type</label>
+            <select id="type" name="type">
+                <option value="">All Types</option>
+                {% for ctype in customer_types %}
+                <option value="{{ ctype }}" {% if selected_type == ctype %}selected{% endif %}>{{ ctype }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="button primary" type="submit">Filter</button>
+        <a class="button secondary" href="{{ url_for('customers.list_customers') }}">Reset</a>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Customer</th><th>Type &amp; Clinic</th><th>Contact</th><th>Orders</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for customer in customers %}
+                {% set stats = spend_map.get(customer.id, {'count': 0, 'total': 0.0}) %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('customers.detail', customer_id=customer.id) }}" style="color:var(--primary);font-weight:700;text-decoration:none;">{{ customer.name }}</a>
+                        {% if customer.license_no %}<small>License: {{ customer.license_no }}</small>{% endif %}
+                    </td>
+                    <td>
+                        <span class="status info">{{ customer.customer_type }}</span>
+                        <small>{{ customer.clinic_name or 'N/A' }}</small>
+                    </td>
+                    <td>
+                        {{ customer.phone }}
+                        <small>{{ customer.address }}</small>
+                    </td>
+                    <td>
+                        <strong>{{ stats.count }}</strong> order(s)
+                        <small>₹{{ "%.2f"|format(stats.total) }} total</small>
+                    </td>
+                    <td class="actions">
+                        <a href="{{ url_for('customers.detail', customer_id=customer.id) }}">History</a>
+                        <a href="{{ url_for('customers.edit', customer_id=customer.id) }}">Edit</a>
+                        {% if current_user.can_manage_inventory %}
+                        <form method="post" action="{{ url_for('customers.delete', customer_id=customer.id) }}" onsubmit="return confirm('Delete this customer?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="link-danger" type="submit">Delete</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">No customers found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

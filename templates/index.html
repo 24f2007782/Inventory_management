@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div>
+        <p class="eyebrow">Homoeopathic Dispensary Operations</p>
+        <h1>Inventory &amp; Dispensing Overview</h1>
+    </div>
+    <div class="header-actions">
+        <a class="button primary" href="{{ url_for('sales.new_sale') }}">+ Dispense / New Sale</a>
+        {% if current_user.can_manage_inventory %}
+        <a class="button secondary" href="{{ url_for('purchases.new_purchase') }}">+ Receive Stock</a>
+        {% endif %}
+    </div>
+</header>
+
+<section class="metrics">
+    <article>
+        <span>Total Remedies / SKUs</span>
+        <strong>{{ total_products }}</strong>
+        <small>{{ total_units }} total bottles/packs in stock</small>
+    </article>
+    <article>
+        <span>Inventory Valuation</span>
+        <strong>₹{{ "%.2f"|format(inventory_sale_value) }}</strong>
+        <small>Cost value: ₹{{ "%.2f"|format(inventory_cost_value) }}</small>
+    </article>
+    <article class="{% if low_stock_count > 0 %}warn-card{% endif %}">
+        <span>Low Stock Alerts</span>
+        <strong>{{ low_stock_count }}</strong>
+        <small>{{ sale_count }} clearance / on-sale batches</small>
+    </article>
+    <article class="{% if expired_items|length > 0 %}alert-card{% elif expiring_count > 0 %}warn-card{% endif %}">
+        <span>Expiry Alerts (&le; 60d)</span>
+        <strong>{{ expiring_count }}</strong>
+        <small>{{ expired_items|length }} expired batch(es) blocked</small>
+    </article>
+</section>
+
+<section class="metrics">
+    <article>
+        <span>Today's Revenue</span>
+        <strong>₹{{ "%.2f"|format(today_revenue) }}</strong>
+        <small>{{ today_sales_count }} invoice(s) today</small>
+    </article>
+    <article>
+        <span>Active Customers</span>
+        <strong>{{ customer_count }}</strong>
+        <small>Clinics, hospitals & patients</small>
+    </article>
+    <article>
+        <span>Suppliers</span>
+        <strong>{{ supplier_count }}</strong>
+        <small>Registered distributors</small>
+    </article>
+    <article>
+        <span>Quick Reports</span>
+        <strong><a href="{{ url_for('reports.index') }}" style="text-decoration:none;color:var(--primary);font-size:20px;">View Reports &rarr;</a></strong>
+        <small>FEFO expiry, profit & CSV exports</small>
+    </article>
+</section>
+
+{% if expired_items %}
+<section class="panel">
+    <div class="panel-header">
+        <h2>Expired Batches Requiring Quarantine / Write-Off</h2>
+        <a href="{{ url_for('products.list_products', status='expired') }}">Manage expired &rarr;</a>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr><th>Medicine</th><th>Batch</th><th>Expired On</th><th>Remaining Qty</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for item in expired_items %}
+                <tr>
+                    <td><strong>{{ item.name }}</strong><small>{{ item.potency }} &middot; {{ item.pack_size }} &middot; Rack {{ item.rack_location or 'N/A' }}</small></td>
+                    <td>{{ item.batch_number }}</td>
+                    <td><span class="status danger">{{ item.expiry_date.strftime('%d %b %Y') }}</span></td>
+                    <td>{{ item.quantity }}</td>
+                    <td class="actions">
+                        {% if current_user.can_manage_inventory %}
+                        <form method="post" action="{{ url_for('products.adjust_stock', product_id=item.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action_type" value="writeoff_expired">
+                            <button class="button danger-btn small-btn" type="submit">Write Off Expired</button>
+                        </form>
+                        {% else %}
+                        <span class="status danger">Dispensing Blocked</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<div class="grid-two">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Low Stock Reorder Alerts</h2>
+            <a href="{{ url_for('products.list_products', status='low') }}">View all &rarr;</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Medicine</th><th>Stock</th><th>Reorder</th><th>Supplier</th></tr></thead>
+                <tbody>
+                    {% for item in low_stock %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong><small>{{ item.potency }} &middot; {{ item.pack_size }}</small></td>
+                        <td><span class="status danger">{{ item.quantity }}</span></td>
+                        <td>{{ item.reorder_level }}</td>
+                        <td>{{ item.supplier.name if item.supplier else 'Unassigned' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty">All medicines are above reorder levels.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Expiring Within 60 Days (FEFO)</h2>
+            <a href="{{ url_for('reports.index') }}">Full expiry report &rarr;</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Qty</th></tr></thead>
+                <tbody>
+                    {% for item in expiring_soon %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong><small>{{ item.potency }} &middot; {{ item.pack_size }}</small></td>
+                        <td>{{ item.batch_number }}</td>
+                        <td><span class="status warning">{{ item.expiry_date.strftime('%d %b %Y') }} ({{ item.days_to_expiry }}d)</span></td>
+                        <td>{{ item.quantity }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty">No batches expiring within 60 days.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div class="grid-two">
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Recent Dispensing / Sales</h2>
+            <a href="{{ url_for('sales.list_sales') }}">All invoices &rarr;</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Invoice</th><th>Customer</th><th>Payment</th><th>Total</th></tr></thead>
+                <tbody>
+                    {% for sale in recent_sales %}
+                    <tr>
+                        <td><a href="{{ url_for('sales.view_sale', sale_id=sale.id) }}" style="color:var(--primary);font-weight:700;text-decoration:none;">{{ sale.invoice_number }}</a><small>{{ sale.created_at.strftime('%d %b %H:%M') }}</small></td>
+                        <td>{{ sale.customer_name_snapshot }}</td>
+                        <td><span class="status {% if sale.payment_status == 'Paid' %}success{% else %}warning{% endif %}">{{ sale.payment_method }} &middot; {{ sale.payment_status }}</span></td>
+                        <td><strong>₹{{ "%.2f"|format(sale.total_amount) }}</strong></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty">No sales recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header">
+            <h2>Recent Stock Audit Trail</h2>
+            <a href="{{ url_for('reports.index') }}#audit">Full ledger &rarr;</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Medicine</th><th>Type</th><th>Delta</th><th>Balance</th></tr></thead>
+                <tbody>
+                    {% for move in recent_movements %}
+                    <tr>
+                        <td><strong>{{ move.product_name }}</strong><small>{{ move.reference }}</small></td>
+                        <td><span class="status info">{{ move.movement_type }}</span></td>
+                        <td>{% if move.quantity_delta >= 0 %}+{{ move.quantity_delta }}{% else %}{{ move.quantity_delta }}{% endif %}</td>
+                        <td>{{ move.balance_after }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty">No stock movements logged yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

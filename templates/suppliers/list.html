@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Suppliers - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Wholesale Distributors</p><h1>Suppliers</h1></div>
+    {% if current_user.can_manage_inventory %}
+    <a class="button primary" href="{{ url_for('suppliers.add') }}">+ Add Supplier</a>
+    {% endif %}
+</header>
+
+<section class="toolbar">
+    <form class="toolbar-form" method="get">
+        <div class="field field-wide">
+            <label for="q">Search Suppliers</label>
+            <input id="q" name="q" value="{{ search }}" placeholder="Company name, contact, license, phone...">
+        </div>
+        <button class="button primary" type="submit">Search</button>
+        <a class="button secondary" href="{{ url_for('suppliers.list_suppliers') }}">Reset</a>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Supplier</th><th>Contact</th><th>License &amp; Terms</th><th>Stocked Items</th><th>Total Purchased</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for supplier in suppliers %}
+                <tr>
+                    <td><strong>{{ supplier.name }}</strong><small>{{ supplier.address or 'No address' }}</small></td>
+                    <td>{{ supplier.contact_person or '-' }}<small>{{ supplier.phone }}{% if supplier.email %} &middot; {{ supplier.email }}{% endif %}</small></td>
+                    <td>{{ supplier.license_no or 'N/A' }}<small><span class="status info">{{ supplier.payment_terms }}</span></small></td>
+                    <td>{{ product_counts.get(supplier.id, 0) }} batch(es)</td>
+                    <td><strong>₹{{ "%.2f"|format(purchase_totals.get(supplier.id, 0.0)) }}</strong></td>
+                    <td class="actions">
+                        {% if current_user.can_manage_inventory %}
+                        <a href="{{ url_for('suppliers.edit', supplier_id=supplier.id) }}">Edit</a>
+                        <form method="post" action="{{ url_for('suppliers.delete', supplier_id=supplier.id) }}" onsubmit="return confirm('Delete this supplier?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="link-danger" type="submit">Delete</button>
+                        </form>
+                        {% else %}
+                        <span class="status">View Only</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">No suppliers found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

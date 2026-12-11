@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Sign in - PharmaStock{% endblock %}
+{% block content %}
+<section class="login-card">
+    <div class="brand login-brand"><span class="brand-mark">+</span><span>PharmaStock</span></div>
+    <p class="eyebrow">LC Homoeopathic Pharmacy &amp; Dispensary</p>
+    <h1>Welcome back</h1>
+    <nav class="login-theme" aria-label="Theme">
+        <a class="{% if request.cookies.get('theme', 'light') != 'dark' %}active{% endif %}" href="{{ url_for('dashboard.set_theme', theme='light') }}">Light</a>
+        <a class="{% if request.cookies.get('theme', 'light') == 'dark' %}active{% endif %}" href="{{ url_for('dashboard.set_theme', theme='dark') }}">Dark</a>
+    </nav>
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div>
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="username" required>
+        </div>
+        <div>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="button primary" type="submit">Sign in</button>
+    </form>
+</section>
+{% endblock %}

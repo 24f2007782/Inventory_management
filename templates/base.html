@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" data-theme="{{ request.cookies.get('theme', 'light') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}PharmaStock{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('dashboard.index') }}">
+            <span class="brand-mark">+</span>
+            <span>PharmaStock</span>
+        </a>
+        <div class="sidebar-user">
+            <strong>{{ current_user.full_name or current_user.username }}</strong>
+            <span>{{ current_user.role }}</span>
+        </div>
+        <nav>
+            <span class="nav-section">Overview</span>
+            <a class="{% if request.blueprint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">Dashboard</a>
+            <a class="{% if request.blueprint == 'sales' and request.endpoint == 'sales.new_sale' %}active{% endif %}" href="{{ url_for('sales.new_sale') }}">Dispense / New Sale</a>
+            <a class="{% if request.blueprint == 'sales' and request.endpoint != 'sales.new_sale' %}active{% endif %}" href="{{ url_for('sales.list_sales') }}">Sales & Invoices</a>
+
+            <span class="nav-section">Homeopathic Store</span>
+            <a class="{% if request.blueprint == 'products' %}active{% endif %}" href="{{ url_for('products.list_products') }}">Remedies &amp; Stock</a>
+            {% if current_user.can_manage_inventory %}
+            <a class="{% if request.blueprint == 'purchases' %}active{% endif %}" href="{{ url_for('purchases.list_purchases') }}">Stock-In / Purchases</a>
+            {% endif %}
+            <a class="{% if request.blueprint == 'suppliers' %}active{% endif %}" href="{{ url_for('suppliers.list_suppliers') }}">Suppliers</a>
+            <a class="{% if request.blueprint == 'customers' %}active{% endif %}" href="{{ url_for('customers.list_customers') }}">Customers & Clinics</a>
+
+            <span class="nav-section">Analytics & Admin</span>
+            <a class="{% if request.blueprint == 'reports' %}active{% endif %}" href="{{ url_for('reports.index') }}">Reports & Audit</a>
+            {% if current_user.is_admin %}
+            <a class="{% if request.blueprint == 'users' %}active{% endif %}" href="{{ url_for('users.list_users') }}">Staff Accounts</a>
+            {% endif %}
+            <a class="{% if request.endpoint == 'auth.change_password' %}active{% endif %}" href="{{ url_for('auth.change_password') }}">Change Password</a>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="theme-row">
+                <a href="{{ url_for('dashboard.set_theme', theme='light') }}" class="theme-toggle">Teal Light</a>
+                <a href="{{ url_for('dashboard.set_theme', theme='dark') }}" class="theme-toggle">Teal Dark</a>
+            </div>
+            <a href="{{ url_for('auth.logout') }}">Sign out</a>
+        </div>
+    </aside>
+    {% endif %}
+    <main class="{% if current_user.is_authenticated %}main-content{% else %}login-content{% endif %}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

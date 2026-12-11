@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Sales & Invoices - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Dispensing &amp; Billing</p><h1>Sales &amp; Invoices</h1></div>
+    <a class="button primary" href="{{ url_for('sales.new_sale') }}">+ Dispense / New Sale</a>
+</header>
+
+<section class="toolbar">
+    <form class="toolbar-form" method="get">
+        <div class="field field-wide">
+            <label for="q">Search (Invoice #, Customer, Rx Ref)</label>
+            <input id="q" name="q" value="{{ search }}" placeholder="e.g. INV-2026..., Sanjeevani...">
+        </div>
+        <div class="field">
+            <label for="start_date">From Date</label>
+            <input id="start_date" name="start_date" type="date" value="{{ start_date }}">
+        </div>
+        <div class="field">
+            <label for="end_date">To Date</label>
+            <input id="end_date" name="end_date" type="date" value="{{ end_date }}">
+        </div>
+        <button class="button primary" type="submit">Filter</button>
+        <a class="button secondary" href="{{ url_for('sales.list_sales') }}">Reset</a>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Invoice</th><th>Customer</th><th>Rx / Doctor</th><th>Payment</th><th>Total</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for sale in sales %}
+                <tr>
+                    <td><strong>{{ sale.invoice_number }}</strong><small>{{ sale.created_at.strftime('%d %b %Y %H:%M') }} &middot; by {{ sale.dispensed_by }}</small></td>
+                    <td>{{ sale.customer_name_snapshot }}</td>
+                    <td>{{ sale.prescription_ref or '-' }}{% if sale.doctor_name %}<small>Dr. {{ sale.doctor_name }}</small>{% endif %}</td>
+                    <td><span class="status {% if sale.payment_status == 'Paid' %}success{% else %}warning{% endif %}">{{ sale.payment_method }} &middot; {{ sale.payment_status }}</span></td>
+                    <td><strong>₹{{ "%.2f"|format(sale.total_amount) }}</strong></td>
+                    <td class="actions"><a href="{{ url_for('sales.view_sale', sale_id=sale.id) }}">View / Print</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">No sales invoices found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="pagination">
+        <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+        <div class="header-actions">
+            {% if pagination.has_prev %}<a class="button secondary small-btn" href="{{ url_for('sales.list_sales', page=pagination.prev_num, q=search, start_date=start_date, end_date=end_date) }}">Previous</a>{% endif %}
+            {% if pagination.has_next %}<a class="button secondary small-btn" href="{{ url_for('sales.list_sales', page=pagination.next_num, q=search, start_date=start_date, end_date=end_date) }}">Next</a>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

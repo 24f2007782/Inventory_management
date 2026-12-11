@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.name }} - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div>
+        <p class="eyebrow">{{ customer.customer_type }}</p>
+        <h1>{{ customer.name }}</h1>
+    </div>
+    <div class="header-actions">
+        <a class="button primary" href="{{ url_for('sales.new_sale') }}">+ New Sale</a>
+        <a class="button secondary" href="{{ url_for('customers.edit', customer_id=customer.id) }}">Edit</a>
+    </div>
+</header>
+
+<section class="metrics">
+    <article><span>Clinic / Organization</span><strong>{{ customer.clinic_name or 'Individual' }}</strong><small>License: {{ customer.license_no or 'N/A' }}</small></article>
+    <article><span>Contact</span><strong>{{ customer.phone }}</strong><small>{{ customer.email or customer.address }}</small></article>
+    <article><span>Total Orders</span><strong>{{ orders|length }}</strong><small>Completed &amp; credit invoices</small></article>
+    <article><span>Total Spend</span><strong>₹{{ "%.2f"|format(total_spent) }}</strong><small>Lifetime billed amount</small></article>
+</section>
+
+<section class="panel">
+    <div class="panel-header"><h2>Invoice History</h2></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Invoice</th><th>Date</th><th>Rx Ref</th><th>Payment</th><th>Total</th></tr></thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td><a href="{{ url_for('sales.view_sale', sale_id=order.id) }}" style="color:var(--primary);font-weight:700;text-decoration:none;">{{ order.invoice_number }}</a></td>
+                    <td>{{ order.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                    <td>{{ order.prescription_ref or '-' }}</td>
+                    <td><span class="status {% if order.payment_status == 'Paid' %}success{% else %}warning{% endif %}">{{ order.payment_method }} &middot; {{ order.payment_status }}</span></td>
+                    <td><strong>₹{{ "%.2f"|format(order.total_amount) }}</strong></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="empty">No invoices recorded for this customer yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

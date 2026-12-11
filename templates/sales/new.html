@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Dispense / New Sale - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div>
+        <p class="eyebrow">FEFO Point of Sale &amp; Dispensing</p>
+        <h1>New Pharmacy Sale</h1>
+    </div>
+    <a class="button secondary" href="{{ url_for('sales.list_sales') }}">View Invoices</a>
+</header>
+
+<section class="panel form-panel">
+    <form method="post" id="sale-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-grid" style="display:grid;">
+            <div>
+                <label for="customer_id">Registered Customer / Clinic</label>
+                <select id="customer_id" name="customer_id">
+                    <option value="">-- Walk-in Patient --</option>
+                    {% for cust in customers %}
+                    <option value="{{ cust.id }}">{{ cust.name }}{% if cust.clinic_name %} ({{ cust.clinic_name }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="walkin_name">Walk-in Patient Name (if unregistered)</label>
+                <input id="walkin_name" name="walkin_name" placeholder="Optional patient name">
+            </div>
+            <div>
+                <label for="prescription_ref">Practitioner Prescription / Slip No. (Optional)</label>
+                <input id="prescription_ref" name="prescription_ref" placeholder="e.g. HOM-RX-104">
+            </div>
+            <div>
+                <label for="doctor_name">Homoeopathic Physician</label>
+                <input id="doctor_name" name="doctor_name" placeholder="Optional doctor name">
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <label>Remedies to Dispense (Potency &amp; Indian Standard Pack Size)</label>
+                <button type="button" class="button secondary small-btn" id="add-line-btn">+ Add Medicine Row</button>
+            </div>
+            <div class="line-rows" id="line-rows">
+                <div class="line-row">
+                    <div>
+                        <label>Remedy Batch</label>
+                        <select name="product_id[]" class="product-select" required>
+                            <option value="">-- Select remedy / potency / size --</option>
+                            {% for p in products %}
+                            <option value="{{ p.id }}" data-price="{{ '%.2f'|format(p.effective_sale_price) }}" data-rx="{{ '1' if p.requires_prescription else '0' }}">
+                                {{ p.name }} | {{ p.potency }} | {{ p.pack_size }} | {{ p.manufacturer }} | Stock: {{ p.quantity }} | ₹{{ '%.2f'|format(p.effective_sale_price) }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label>Quantity</label>
+                        <input type="number" name="quantity[]" class="qty-input" min="1" value="1" required>
+                    </div>
+                    <button type="button" class="button secondary small-btn remove-row">Remove</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-grid" style="display:grid;margin-top:10px;">
+            <div>
+                <label for="payment_method">Payment Method</label>
+                <select id="payment_method" name="payment_method">
+                    {% for method in payment_methods %}
+                    <option value="{{ method }}">{{ method }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="discount_percent">Invoice Discount (%)</label>
+                <input id="discount_percent" name="discount_percent" type="number" min="0" max="100" step="0.5" value="0">
+            </div>
+            <div>
+                <label for="tax_percent">GST (%)</label>
+                <input id="tax_percent" name="tax_percent" type="number" min="0" max="50" step="0.5" value="0">
+            </div>
+            <div>
+                <label for="notes">Dispensing Notes</label>
+                <input id="notes" name="notes" placeholder="e.g. 4 globules 3 times daily before meals">
+            </div>
+        </div>
+
+        <div class="invoice-totals">
+            <div><span>Estimated Subtotal</span><strong id="preview-subtotal">₹0.00</strong></div>
+            <div class="grand-total"><span>Estimated Total</span><strong id="preview-total">₹0.00</strong></div>
+        </div>
+
+        <div class="form-actions">
+            <button class="button primary" type="submit">Complete Sale &amp; Generate Invoice</button>
+            <a class="button secondary" href="{{ url_for('sales.list_sales') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+
+<script>
+(function() {
+    const container = document.getElementById('line-rows');
+    const addBtn = document.getElementById('add-line-btn');
+    const discountEl = document.getElementById('discount_percent');
+    const taxEl = document.getElementById('tax_percent');
+
+    function updatePreview() {
+        let subtotal = 0;
+        container.querySelectorAll('.line-row').forEach(row => {
+            const sel = row.querySelector('.product-select');
+            const qty = parseFloat(row.querySelector('.qty-input').value || 0);
+            const opt = sel.options[sel.selectedIndex];
+            const price = opt && opt.dataset.price ? parseFloat(opt.dataset.price) : 0;
+            subtotal += price * qty;
+        });
+        const disc = parseFloat(discountEl.value || 0);
+        const tax = parseFloat(taxEl.value || 0);
+        const afterDisc = Math.max(subtotal * (1 - disc / 100), 0);
+        const total = afterDisc * (1 + tax / 100);
+        document.getElementById('preview-subtotal').textContent = '₹' + subtotal.toFixed(2);
+        document.getElementById('preview-total').textContent = '₹' + total.toFixed(2);
+    }
+
+    addBtn.addEventListener('click', () => {
+        const first = container.querySelector('.line-row');
+        const clone = first.cloneNode(true);
+        clone.querySelector('.product-select').selectedIndex = 0;
+        clone.querySelector('.qty-input').value = 1;
+        container.appendChild(clone);
+        updatePreview();
+    });
+
+    container.addEventListener('click', (e) => {
+        if (e.target.classList.contains('remove-row')) {
+            if (container.querySelectorAll('.line-row').length > 1) {
+                e.target.closest('.line-row').remove();
+                updatePreview();
+            }
+        }
+    });
+
+    container.addEventListener('change', updatePreview);
+    container.addEventListener('input', updatePreview);
+    discountEl.addEventListener('input', updatePreview);
+    taxEl.addEventListener('input', updatePreview);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Reports & Audit - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Compliance &amp; Analytics</p><h1>Pharmacy Reports &amp; Audit Trail</h1></div>
+    <div class="header-actions">
+        <a class="button secondary" href="{{ url_for('reports.export_csv', report_type='expiry') }}">Export Expiry CSV</a>
+        <a class="button secondary" href="{{ url_for('reports.export_csv', report_type='low_stock') }}">Export Reorder CSV</a>
+        <a class="button secondary" href="{{ url_for('reports.export_csv', report_type='movements') }}">Export Audit CSV</a>
+    </div>
+</header>
+
+<section class="toolbar">
+    <form class="toolbar-form" method="get">
+        <div class="field">
+            <label for="start_date">Sales From</label>
+            <input id="start_date" name="start_date" type="date" value="{{ start_date }}">
+        </div>
+        <div class="field">
+            <label for="end_date">Sales To</label>
+            <input id="end_date" name="end_date" type="date" value="{{ end_date }}">
+        </div>
+        <div class="field">
+            <label for="movement_type">Audit Movement Type</label>
+            <select id="movement_type" name="movement_type">
+                <option value="">All Movements</option>
+                {% for mtype in ['INITIAL', 'PURCHASE', 'SALE', 'ADJUSTMENT', 'EXPIRED_WRITEOFF'] %}
+                <option value="{{ mtype }}" {% if movement_type == mtype %}selected{% endif %}>{{ mtype }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button class="button primary" type="submit">Apply Filters</button>
+    </form>
+</section>
+
+<section class="metrics">
+    <article><span>Invoices ({{ start_date }} to {{ end_date }})</span><strong>{{ sales_count }}</strong><small>Total dispensing transactions</small></article>
+    <article><span>Total Revenue</span><strong>₹{{ "%.2f"|format(total_revenue) }}</strong><small>COGS: ₹{{ "%.2f"|format(total_cogs) }}</small></article>
+    <article><span>Gross Profit</span><strong>₹{{ "%.2f"|format(gross_profit) }}</strong><small>Gross margin: {{ margin_pct }}%</small></article>
+    <article class="{% if expired_items|length > 0 %}alert-card{% endif %}"><span>At-Risk / Expired Batches</span><strong>{{ expired_items|length }} / {{ expiring_90|length }}</strong><small>Expired / Expiring &le; 90 days</small></article>
+</section>
+
+<div class="grid-two">
+    <section class="panel">
+        <div class="panel-header"><h2>Top Selling Medicines</h2></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Medicine</th><th>Units Sold</th><th>Revenue</th></tr></thead>
+                <tbody>
+                    {% for row in top_products %}
+                    <tr><td><strong>{{ row.product_name }}</strong></td><td>{{ row.units_sold }}</td><td><strong>₹{{ "%.2f"|format(row.revenue) }}</strong></td></tr>
+                    {% else %}
+                    <tr><td colspan="3" class="empty">No sales data in the selected date range.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="panel">
+        <div class="panel-header"><h2>Low Stock Reorder Plan</h2></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Medicine</th><th>Stock / Reorder</th><th>Suggested Order</th><th>Supplier</th></tr></thead>
+                <tbody>
+                    {% for item in low_stock_items %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong></td>
+                        <td><span class="status danger">{{ item.quantity }} / {{ item.reorder_level }}</span></td>
+                        <td>{{ [item.reorder_level * 2 - item.quantity, 10]|max }} units</td>
+                        <td>{{ item.supplier.name if item.supplier else 'Unassigned' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="empty">No items currently require reordering.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<section class="panel">
+    <div class="panel-header"><h2>Expiry Watchlist (Expired &amp; Next 90 Days)</h2></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry Date</th><th>Qty</th><th>At-Risk Cost</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for item in expired_items + expiring_90 %}
+                <tr>
+                    <td><strong>{{ item.name }}</strong><small>{{ item.generic_name }}</small></td>
+                    <td>{{ item.batch_number }}</td>
+                    <td>{{ item.expiry_date.strftime('%d %b %Y') }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>₹{{ "%.2f"|format(item.quantity * item.purchase_price) }}</td>
+                    <td>
+                        {% if item.is_expired %}
+                        <span class="status danger">Expired ({{ (-item.days_to_expiry) }}d ago)</span>
+                        {% else %}
+                        <span class="status warning">{{ item.days_to_expiry }}d remaining</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="empty">No expired or near-expiry batches within 90 days.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel" id="audit">
+    <div class="panel-header"><h2>Stock Movement Audit Trail</h2></div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Timestamp</th><th>Medicine</th><th>Batch</th><th>Type</th><th>Delta</th><th>Balance</th><th>Reference</th><th>User</th></tr></thead>
+            <tbody>
+                {% for m in movements %}
+                <tr>
+                    <td>{{ m.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                    <td><strong>{{ m.product_name }}</strong></td>
+                    <td>{{ m.batch_number }}</td>
+                    <td><span class="status info">{{ m.movement_type }}</span></td>
+                    <td>{% if m.quantity_delta >= 0 %}<span class="status success">+{{ m.quantity_delta }}</span>{% else %}<span class="status danger">{{ m.quantity_delta }}</span>{% endif %}</td>
+                    <td>{{ m.balance_after }}</td>
+                    <td>{{ m.reference }}</td>
+                    <td>{{ m.username_snapshot }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="empty">No stock movement entries found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

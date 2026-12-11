@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}{{ purchase.reference_number }} - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header no-print">
+    <div><p class="eyebrow">Goods Received Note</p><h1>{{ purchase.reference_number }}</h1></div>
+    <div class="header-actions">
+        <button class="button secondary" type="button" onclick="window.print()">Print Receipt</button>
+        <a class="button secondary" href="{{ url_for('purchases.list_purchases') }}">All Purchases</a>
+    </div>
+</header>
+
+<section class="panel invoice-box">
+    <div class="invoice-meta">
+        <div><label>Supplier</label><div><strong>{{ purchase.supplier_name_snapshot }}</strong></div></div>
+        <div><label>Received Date</label><div><strong>{{ purchase.received_at.strftime('%d %b %Y %H:%M') }}</strong></div></div>
+        <div><label>Received By</label><div><strong>{{ purchase.received_by }}</strong></div></div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Quantity</th><th>Unit Cost</th><th>Line Total</th></tr></thead>
+            <tbody>
+                {% for item in purchase.items %}
+                <tr>
+                    <td><strong>{{ item.product_name }}</strong></td>
+                    <td>{{ item.batch_number }}</td>
+                    <td>{{ item.expiry_date.strftime('%d %b %Y') }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>₹{{ "%.2f"|format(item.unit_cost) }}</td>
+                    <td><strong>₹{{ "%.2f"|format(item.line_total) }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="invoice-totals">
+        <div class="grand-total"><span>Total Purchase Cost</span><span>₹{{ "%.2f"|format(purchase.total_cost) }}</span></div>
+    </div>
+</section>
+{% endblock %}

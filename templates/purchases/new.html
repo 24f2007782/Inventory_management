@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Receive Stock - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Supplier Restocking</p><h1>Receive Supplier Stock</h1></div>
+    <a class="button secondary" href="{{ url_for('purchases.list_purchases') }}">View Purchases</a>
+</header>
+
+<section class="panel form-panel">
+    <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-grid" style="display:grid;">
+            <div>
+                <label for="supplier_id">Supplier / Distributor *</label>
+                <select id="supplier_id" name="supplier_id" required>
+                    <option value="">-- Select supplier --</option>
+                    {% for sup in suppliers %}
+                    <option value="{{ sup.id }}">{{ sup.name }} ({{ sup.payment_terms }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="notes">Receiving Note / Challan No.</label>
+                <input id="notes" name="notes" placeholder="Optional supplier invoice or challan ref">
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <label>Received Medicine Batches</label>
+                <button type="button" class="button secondary small-btn" id="add-po-row">+ Add Line</button>
+            </div>
+            <div class="line-rows" id="po-rows">
+                <div class="purchase-row">
+                    <div>
+                        <label>Medicine</label>
+                        <select name="product_id[]" required>
+                            <option value="">-- Select medicine --</option>
+                            {% for p in products %}
+                            <option value="{{ p.id }}">{{ p.name }} ({{ p.potency }} / {{ p.pack_size }}) — Cur: {{ p.quantity }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div><label>Batch No. *</label><input name="batch_number[]" placeholder="e.g. PCM-2601" required></div>
+                    <div><label>Expiry Date *</label><input name="expiry_date[]" type="date" required></div>
+                    <div><label>Qty *</label><input name="quantity[]" type="number" min="1" value="50" required></div>
+                    <div><label>Unit Cost (₹) *</label><input name="unit_cost[]" type="number" min="0" step="0.01" placeholder="0.00" required></div>
+                    <button type="button" class="button secondary small-btn remove-po">Remove</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <button class="button primary" type="submit">Receive Stock &amp; Update Inventory</button>
+            <a class="button secondary" href="{{ url_for('purchases.list_purchases') }}">Cancel</a>
+        </div>
+    </form>
+</section>
+
+<script>
+(function() {
+    const container = document.getElementById('po-rows');
+    document.getElementById('add-po-row').addEventListener('click', () => {
+        const clone = container.querySelector('.purchase-row').cloneNode(true);
+        clone.querySelector('select').selectedIndex = 0;
+        clone.querySelectorAll('input').forEach(inp => {
+            if (inp.name === 'quantity[]') inp.value = 50;
+            else inp.value = '';
+        });
+        container.appendChild(clone);
+    });
+    container.addEventListener('click', (e) => {
+        if (e.target.classList.contains('remove-po') && container.querySelectorAll('.purchase-row').length > 1) {
+            e.target.closest('.purchase-row').remove();
+        }
+    });
+})();
+</script>
+{% endblock %}

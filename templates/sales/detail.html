@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ sale.invoice_number }} - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header no-print">
+    <div>
+        <p class="eyebrow">GST Pharmacy Invoice &amp; Dispensing Slip</p>
+        <h1>{{ sale.invoice_number }}</h1>
+    </div>
+    <div class="header-actions">
+        {% if sale.payment_status != 'Paid' %}
+        <form method="post" action="{{ url_for('sales.mark_paid', sale_id=sale.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button primary" type="submit">Mark as Paid</button>
+        </form>
+        {% endif %}
+        <button class="button secondary" type="button" onclick="window.print()">Print Invoice</button>
+        <a class="button secondary" href="{{ url_for('sales.list_sales') }}">All Invoices</a>
+    </div>
+</header>
+
+<section class="panel invoice-box">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+        <div>
+            <p class="eyebrow">PharmaStock Pharmacy</p>
+            <h2 style="margin:0;">Invoice {{ sale.invoice_number }}</h2>
+            <small style="color:var(--muted);">Issued {{ sale.created_at.strftime('%d %b %Y, %H:%M') }} &middot; Dispensed by {{ sale.dispensed_by }}</small>
+        </div>
+        <span class="status {% if sale.payment_status == 'Paid' %}success{% else %}warning{% endif %}">{{ sale.payment_method }} &middot; {{ sale.payment_status }}</span>
+    </div>
+
+    <div class="invoice-meta">
+        <div>
+            <label>Billed To</label>
+            <div><strong>{{ sale.customer_name_snapshot }}</strong></div>
+        </div>
+        <div>
+            <label>Prescription Reference</label>
+            <div><strong>{{ sale.prescription_ref or 'OTC / None' }}</strong></div>
+        </div>
+        <div>
+            <label>Prescribing Doctor</label>
+            <div><strong>{{ sale.doctor_name or '-' }}</strong></div>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Remedy</th><th>Potency &amp; Size</th><th>Composition</th><th>Batch</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead>
+            <tbody>
+                {% for item in sale.items %}
+                <tr>
+                    <td><strong>{{ item.product_name }}</strong></td>
+                    <td>{{ item.potency }} &middot; {{ item.pack_size }}</td>
+                    <td>{{ item.generic_name }}</td>
+                    <td>{{ item.batch_number }}</td>
+                    <td>{{ item.quantity }}</td>
+                    <td>₹{{ "%.2f"|format(item.unit_price) }}</td>
+                    <td><strong>₹{{ "%.2f"|format(item.line_total) }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if sale.notes %}
+    <p style="margin-top:16px;color:var(--muted);font-size:13px;"><strong>Notes:</strong> {{ sale.notes }}</p>
+    {% endif %}
+
+    <div class="invoice-totals">
+        <div><span>Subtotal</span><span>₹{{ "%.2f"|format(sale.subtotal) }}</span></div>
+        <div><span>Discount</span><span>-₹{{ "%.2f"|format(sale.discount_amount) }}</span></div>
+        <div><span>GST ({{ sale.tax_percent }}%)</span><span>₹{{ "%.2f"|format(sale.tax_amount) }}</span></div>
+        <div class="grand-total"><span>Total Amount</span><span>₹{{ "%.2f"|format(sale.total_amount) }}</span></div>
+    </div>
+</section>
+{% endblock %}

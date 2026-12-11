@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Staff Accounts - PharmaStock{% endblock %}
+{% block content %}
+<header class="page-header">
+    <div><p class="eyebrow">Access Control</p><h1>Pharmacy Staff Accounts</h1></div>
+    <a class="button primary" href="{{ url_for('users.add') }}">+ Add Staff Account</a>
+</header>
+
+<section class="panel">
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Username</th><th>Full Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><strong>{{ u.username }}</strong></td>
+                    <td>{{ u.full_name or '-' }}</td>
+                    <td>{{ u.email }}</td>
+                    <td><span class="status info">{{ u.role }}</span></td>
+                    <td>{% if u.active %}<span class="status success">Active</span>{% else %}<span class="status danger">Inactive</span>{% endif %}</td>
+                    <td class="actions">
+                        {% if u.id != current_user.id %}
+                        <form method="post" action="{{ url_for('users.toggle_active', user_id=u.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="button secondary small-btn" type="submit">{% if u.active %}Deactivate{% else %}Activate{% endif %}</button>
+                        </form>
+                        {% else %}
+                        <span class="status">Current User</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
